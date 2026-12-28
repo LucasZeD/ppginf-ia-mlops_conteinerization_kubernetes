@@ -1,0 +1,26 @@
+# Limitar o consumo total do namespace para que uma equipe não esgote o cluster.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: cota
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 2Gi
+    limits.memory: 4Gi
+    pods: "20"
+---
+# Atribuir valores padrão aos contêineres sem recursos declarados. Sem esses
+# valores, a cota recusaria os pods que omitissem requests ou limits.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: padrao
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 25m
+        memory: 32Mi
+      default:
+        memory: 128Mi

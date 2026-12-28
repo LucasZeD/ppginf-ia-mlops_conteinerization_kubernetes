@@ -1,0 +1,59 @@
+$ docker exec k3d-praticas-server-0 k3s etcd-snapshot save --name antes-014006 2>&1 | grep -oE 'Snapshot .* saved|level=fatal.*'
+Snapshot antes-014006-k3d-praticas-server-0-1798432806 saved
+
+# Simulação de exclusão acidental
+$ kubectl delete namespace servico --timeout=120s
+namespace "servico" deleted
+
+$ kubectl get pods -n servico
+No resources found in servico namespace.
+
+$ kubectl get pv -o custom-columns=RECLAIM:.spec.persistentVolumeReclaimPolicy,ESTADO:.status.phase
+RECLAIM   ESTADO
+Retain    Released
+
+# Restauração a partir da cópia
+$ docker stop k3d-praticas-server-0 k3d-praticas-server-1 k3d-praticas-server-2
+k3d-praticas-server-0
+k3d-praticas-server-1
+k3d-praticas-server-2
+
+$ k3s server --cluster-reset --cluster-reset-restore-path=/var/lib/rancher/k3s/server/db/snapshots/antes-014006-k3d-praticas-server-0-1798432806
+level=info msg="Managed etcd cluster bootstrap already complete and initialized"
+level=info msg="Starting etcd for new cluster, cluster-reset=true"
+level=info msg="Cluster reset: backing up certificates directory to /var/lib/rancher/k3s/server/tls-1798432851"
+$ docker start k3d-praticas-server-0
+k3d-praticas-server-0
+
+$ docker start k3d-praticas-server-1
+k3d-praticas-server-1
+
+$ docker start k3d-praticas-server-2
+k3d-praticas-server-2
+
+$ kubectl get nodes
+NAME                    STATUS   ROLES                AGE     VERSION
+k3d-praticas-agent-0    Ready    <none>               6m11s   v1.35.5+k3s1
+k3d-praticas-agent-1    Ready    <none>               6m11s   v1.35.5+k3s1
+k3d-praticas-agent-2    Ready    <none>               6m11s   v1.35.5+k3s1
+k3d-praticas-server-0   Ready    control-plane,etcd   6m40s   v1.35.5+k3s1
+k3d-praticas-server-1   Ready    control-plane,etcd   6m27s   v1.35.5+k3s1
+k3d-praticas-server-2   Ready    control-plane,etcd   6m13s   v1.35.5+k3s1
+
+$ kubectl get pods,pvc -n servico
+NAME                       READY   STATUS    RESTARTS   AGE
+pod/api-67b65cdf75-h2zzr   1/1     Running   0          2m20s
+pod/api-67b65cdf75-h8489   1/1     Running   0          2m25s
+pod/api-67b65cdf75-nvbxf   1/1     Running   0          2m37s
+pod/banco-0                1/1     Running   0          2m47s
+
+NAME                                  STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS    VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/dados-banco-0   Bound    pvc-ee4f6a2f-701f-4ab6-be7c-cc09459f7eef   1Gi        RWO            dados-retidos   <unset>                 5m34s
+
+$ kubectl exec -n servico banco-0 -- psql -U postgres -c 'SELECT * FROM experimento'
+ id |    nome     
+----+-------------
+  1 | modelo-base
+(1 row)
+
+

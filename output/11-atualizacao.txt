@@ -1,0 +1,61 @@
+$ kubectl get nodes
+NAME                    STATUS   ROLES                AGE     VERSION
+k3d-praticas-agent-0    Ready    <none>               6m14s   v1.35.5+k3s1
+k3d-praticas-agent-1    Ready    <none>               6m14s   v1.35.5+k3s1
+k3d-praticas-agent-2    Ready    <none>               6m14s   v1.35.5+k3s1
+k3d-praticas-server-0   Ready    control-plane,etcd   6m43s   v1.35.5+k3s1
+k3d-praticas-server-1   Ready    control-plane,etcd   6m30s   v1.35.5+k3s1
+k3d-praticas-server-2   Ready    control-plane,etcd   6m16s   v1.35.5+k3s1
+
+$ docker exec k3d-praticas-server-0 k3s etcd-snapshot save --name pre-atualizacao
+time="2026-12-28T04:41:46Z" level=info msg="Snapshot pre-atualizacao-k3d-praticas-server-0-1798432906 saved."
+
+# Atualização de server-0
+$ kubectl get node k3d-praticas-server-0
+NAME                    STATUS   ROLES                AGE    VERSION
+k3d-praticas-server-0   Ready    control-plane,etcd   7m3s   v1.36.8+k3s1
+
+# Atualização de server-1
+$ kubectl get node k3d-praticas-server-1
+NAME                    STATUS   ROLES                AGE     VERSION
+k3d-praticas-server-1   Ready    control-plane,etcd   7m19s   v1.36.8+k3s1
+
+# Atualização de server-2
+$ kubectl get node k3d-praticas-server-2
+NAME                    STATUS   ROLES                AGE     VERSION
+k3d-praticas-server-2   Ready    control-plane,etcd   7m33s   v1.36.8+k3s1
+
+# Atualização de agent-0
+$ kubectl get node k3d-praticas-agent-0
+NAME                   STATUS   ROLES    AGE     VERSION
+k3d-praticas-agent-0   Ready    <none>   7m53s   v1.36.8+k3s1
+
+# Atualização de agent-1
+$ kubectl get node k3d-praticas-agent-1
+NAME                   STATUS   ROLES    AGE     VERSION
+k3d-praticas-agent-1   Ready    <none>   8m18s   v1.36.8+k3s1
+
+# Atualização de agent-2
+$ kubectl get node k3d-praticas-agent-2
+NAME                   STATUS   ROLES    AGE     VERSION
+k3d-praticas-agent-2   Ready    <none>   8m43s   v1.36.8+k3s1
+
+$ kubectl get nodes
+NAME                    STATUS   ROLES                AGE     VERSION
+k3d-praticas-agent-0    Ready    <none>               8m43s   v1.36.8+k3s1
+k3d-praticas-agent-1    Ready    <none>               8m43s   v1.36.8+k3s1
+k3d-praticas-agent-2    Ready    <none>               8m43s   v1.36.8+k3s1
+k3d-praticas-server-0   Ready    control-plane,etcd   9m12s   v1.36.8+k3s1
+k3d-praticas-server-1   Ready    control-plane,etcd   8m59s   v1.36.8+k3s1
+k3d-praticas-server-2   Ready    control-plane,etcd   8m45s   v1.36.8+k3s1
+
+$ kubectl get pods -n servico
+NAME                   READY   STATUS    RESTARTS   AGE
+api-67b65cdf75-86qck   1/1     Running   0          25s
+api-67b65cdf75-cvxjz   1/1     Running   0          50s
+api-67b65cdf75-ffnz6   1/1     Running   0          20s
+banco-0                1/1     Running   0          71s
+
+# Resultado da medição durante a atualização dos seis nós
+com-praticas: 1472 pedidos, 14 falhas, 99.05% atendidos
+sem-praticas: 1472 pedidos, 197 falhas, 86.62% atendidos

@@ -1,0 +1,19 @@
+$ docker exec k3d-praticas-serverlb cat /etc/nginx/nginx.conf | grep 'server k3d.*30081'
+    server k3d-praticas-agent-0:30081 max_fails=1 fail_timeout=10s;
+    server k3d-praticas-agent-1:30081 max_fails=1 fail_timeout=10s;
+    server k3d-praticas-agent-2:30081 max_fails=1 fail_timeout=10s;
+    server k3d-praticas-server-0:30081 max_fails=1 fail_timeout=10s;
+    server k3d-praticas-server-1:30081 max_fails=1 fail_timeout=10s;
+    server k3d-praticas-server-2:30081 max_fails=1 fail_timeout=10s;
+
+# Erros agrupados por tipo e porta. 30080 com as práticas, 30081 sem elas
+$ docker logs k3d-praticas-serverlb 2>&1 | grep -E '\[(error|warn)\].*:3008' | sed -E 's/.*\*[0-9]+ //; s/ while.*server: 0.0.0.0:/ | porta /; s/, upstream.*//' | sort | uniq -c
+     15 connect() failed (111: Connection refused) | porta 30080
+     79 connect() failed (111: Connection refused) | porta 30081
+      1 connect() failed (113: Host is unreachable) | porta 30080
+    577 no live upstreams | porta 30081
+     23 upstream server temporarily disabled | porta 30080
+     93 upstream server temporarily disabled | porta 30081
+      7 upstream timed out (110: Operation timed out) | porta 30080
+     14 upstream timed out (110: Operation timed out) | porta 30081
+

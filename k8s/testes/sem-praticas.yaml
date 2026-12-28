@@ -1,0 +1,52 @@
+# Instalar a mesma API com a configuração mínima, sem réplicas, probes, PDB ou espera
+# no encerramento. Serve de comparação durante a manutenção dos nós.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sem-praticas
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api
+  namespace: sem-praticas
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      default_type application/json;
+      location / { return 200 '{"pod":"$hostname"}\n'; }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: sem-praticas
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: api }
+  template:
+    metadata:
+      labels: { app: api }
+    spec:
+      containers:
+        - name: api
+          image: nginxinc/nginx-unprivileged:1.29.8-alpine
+          volumeMounts:
+            - { name: config, mountPath: /etc/nginx/conf.d }
+      volumes:
+        - name: config
+          configMap: { name: api }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: sem-praticas
+spec:
+  type: NodePort
+  selector: { app: api }
+  ports:
+    - { port: 80, targetPort: 8080, nodePort: 30081 }

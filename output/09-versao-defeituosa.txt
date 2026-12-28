@@ -1,0 +1,24 @@
+$ kubectl set image deployment/api api=nginxinc/nginx-unprivileged:0.0.0 -n servico
+deployment.apps/api image updated
+
+$ kubectl rollout status deployment/api -n servico --timeout=20s
+Waiting for deployment "api" rollout to finish: 1 out of 3 new replicas have been updated...
+error: timed out waiting for the condition
+
+$ kubectl get pods -n servico -l app=api
+NAME                   READY   STATUS             RESTARTS   AGE
+api-59f88fd87-58rtq    0/1     ImagePullBackOff   0          20s
+api-67b65cdf75-h2zzr   1/1     Running            0          35s
+api-67b65cdf75-h8489   1/1     Running            0          40s
+api-67b65cdf75-nvbxf   1/1     Running            0          52s
+
+$ curl -s http://localhost:8090
+{"pod":"api-67b65cdf75-h8489"}
+
+$ kubectl rollout undo deployment/api -n servico
+Warning: resource deployments/api was previously managed with 'kubectl apply'. Rolling back will not update the kubectl.kubernetes.io/last-applied-configuration annotation, which may cause unexpected behavior on future 'kubectl apply' operations. Consider using 'kubectl apply' with your previous configuration file instead.
+deployment.apps/api rolled back
+
+$ kubectl rollout status deployment/api -n servico --timeout=60s
+deployment "api" successfully rolled out
+

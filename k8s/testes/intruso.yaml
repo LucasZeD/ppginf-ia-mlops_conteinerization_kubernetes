@@ -1,0 +1,21 @@
+# Criar um pod no mesmo namespace, sem o rótulo app: api, para representar uma carga
+# comprometida que tenta alcançar o banco. O pod atende ao perfil restrito para que
+# somente a NetworkPolicy seja avaliada.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: intruso
+  namespace: servico
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: shell
+      image: nginxinc/nginx-unprivileged:1.29.8-alpine
+      command: ["sleep", "3600"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: { drop: ["ALL"] }

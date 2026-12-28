@@ -1,0 +1,61 @@
+# Negar todo o tráfego do namespace por padrão. As políticas são aditivas, portanto
+# as regras seguintes liberam somente os fluxos conhecidos.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: negar-tudo
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+# Liberar a consulta ao DNS do cluster, necessária para localizar os Services.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: liberar-dns
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+# Liberar a entrada na API e a saída da API somente em direção ao banco.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api
+spec:
+  podSelector:
+    matchLabels: { app: api }
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 8080 }
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app: banco }
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+# Aceitar conexões no banco somente quando originadas nos pods da API.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: banco
+spec:
+  podSelector:
+    matchLabels: { app: banco }
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: api }
+      ports:
+        - { protocol: TCP, port: 5432 }

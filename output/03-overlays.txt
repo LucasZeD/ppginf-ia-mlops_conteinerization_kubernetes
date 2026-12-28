@@ -1,0 +1,20 @@
+$ diff <(kubectl kustomize k8s/dia1-instalacao/on-premises) <(kubectl kustomize k8s/dia1-instalacao/nuvem)
+20a21
+> allowVolumeExpansion: true
+25c26,29
+< provisioner: rancher.io/local-path
+---
+> parameters:
+>   encrypted: "true"
+>   type: gp3
+> provisioner: ebs.csi.aws.com
+99,100c103
+<   - nodePort: 30080
+<     port: 80
+---
+>   - port: 80
+104c107
+<   type: NodePort
+---
+>   type: LoadBalancer
+

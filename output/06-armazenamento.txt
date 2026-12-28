@@ -1,0 +1,24 @@
+$ kubectl exec -n servico banco-0 -- psql -U postgres -c 'CREATE TABLE IF NOT EXISTS experimento (id int PRIMARY KEY, nome text)'
+CREATE TABLE
+
+$ kubectl exec -n servico banco-0 -- psql -U postgres -c "INSERT INTO experimento VALUES (1, 'modelo-base') ON CONFLICT DO NOTHING"
+INSERT 0 1
+
+$ kubectl delete pod banco-0 -n servico
+pod "banco-0" deleted from servico namespace
+
+$ kubectl rollout status statefulset/banco -n servico --timeout=120s
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+
+$ kubectl exec -n servico banco-0 -- psql -U postgres -c 'SELECT * FROM experimento'
+ id |    nome     
+----+-------------
+  1 | modelo-base
+(1 row)
+
+
+$ kubectl get pv -o custom-columns=RECLAIM:.spec.persistentVolumeReclaimPolicy,ESTADO:.status.phase,CLASSE:.spec.storageClassName,PVC:.spec.claimRef.name
+RECLAIM   ESTADO   CLASSE          PVC
+Retain    Bound    dados-retidos   dados-banco-0
+

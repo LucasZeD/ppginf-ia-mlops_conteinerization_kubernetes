@@ -1,0 +1,101 @@
+# Responder com o nome do pod para tornar visível qual réplica atendeu o pedido.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      default_type application/json;
+      location / { return 200 '{"pod":"$hostname"}\n'; }
+      location /pronto { access_log off; return 200 'ok\n'; }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  # Manter uma réplica por zona. A perda de uma zona preserva duas delas.
+  replicas: 3
+  revisionHistoryLimit: 5
+  strategy:
+    rollingUpdate:
+      # Criar a réplica nova antes de retirar a antiga, sem reduzir a capacidade.
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels: { app: api }
+  template:
+    metadata:
+      labels: { app: api }
+    spec:
+      serviceAccountName: api
+      # Distribuir as réplicas entre zonas. Usar ScheduleAnyway para que a perda de
+      # uma zona não impeça a recriação do pod nas zonas restantes.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: api }
+      # Atender ao perfil restrito exigido pelo namespace.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: api
+          image: nginxinc/nginx-unprivileged:1.29.8-alpine
+          ports:
+            - containerPort: 8080
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 64Mi }
+          # Enviar tráfego ao pod somente depois de confirmar que ele responde.
+          readinessProbe:
+            httpGet: { path: /pronto, port: 8080 }
+            periodSeconds: 2
+          # Reiniciar o contêiner somente após 30 s sem resposta.
+          livenessProbe:
+            httpGet: { path: /pronto, port: 8080 }
+            periodSeconds: 10
+            failureThreshold: 3
+          # Aguardar a retirada do pod dos Services antes de encerrar o processo.
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: config, mountPath: /etc/nginx/conf.d, readOnly: true }
+            - { name: temporario, mountPath: /tmp }
+      volumes:
+        - name: config
+          configMap: { name: api }
+        - name: temporario
+          emptyDir: {}
+---
+# Impedir que uma manutenção retire mais de uma réplica por vez. A orientação vale
+# para interrupções voluntárias, como drain, e não para falhas de hardware.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels: { app: api }
+---
+# O tipo do Service é definido em cada overlay.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector: { app: api }
+  ports:
+    - { port: 80, targetPort: 8080 }

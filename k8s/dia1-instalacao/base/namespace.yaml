@@ -1,0 +1,11 @@
+# Isolar o serviço em um namespace próprio, unidade de aplicação de permissões,
+# cotas, regras de rede e nível de segurança.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: servico
+  labels:
+    # Recusar, no momento da criação, os pods que não atendam ao perfil restrito.
+    # Aplicar o controle no namespace evita depender da revisão de cada manifesto.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

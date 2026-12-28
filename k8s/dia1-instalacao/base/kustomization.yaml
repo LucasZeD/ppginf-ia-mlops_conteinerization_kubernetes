@@ -1,0 +1,13 @@
+# Reunir os objetos comuns a qualquer ambiente. As diferenças entre on-premises e
+# nuvem ficam nos overlays, o que evita manter duas cópias dos mesmos manifestos.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: servico
+resources:
+  - namespace.yaml
+  - cotas.yaml
+  - permissoes.yaml
+  - rede.yaml
+  - armazenamento.yaml
+  - api.yaml
+  - banco.yaml

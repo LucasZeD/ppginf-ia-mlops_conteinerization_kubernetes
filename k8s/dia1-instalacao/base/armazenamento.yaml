@@ -1,0 +1,13 @@
+# Definir uma classe própria em vez de depender da classe padrão do cluster. O nome
+# é o mesmo nos dois ambientes, e cada overlay informa o provisionador.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: dados-retidos
+provisioner: definir-no-overlay
+# Preservar o volume após a exclusão do PVC. O padrão da criação dinâmica é Delete,
+# que apaga os dados junto com o pedido.
+reclaimPolicy: Retain
+# Criar o volume somente depois de escolher o nó do pod. Isso evita reservar disco
+# em uma zona onde o pod não possa executar.
+volumeBindingMode: WaitForFirstConsumer

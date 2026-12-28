@@ -1,0 +1,17 @@
+# Integrante da equipe-servico
+$ kubectl auth can-i patch deployments -n servico --as=ana --as-group=equipe-servico
+yes
+
+$ kubectl auth can-i get secrets -n servico --as=ana --as-group=equipe-servico
+no
+
+$ kubectl auth can-i patch deployments -n kube-system --as=ana --as-group=equipe-servico
+no
+
+$ kubectl get secret banco -n servico --as=ana --as-group=equipe-servico
+Error from server (Forbidden): secrets "banco" is forbidden: User "ana" cannot get resource "secrets" in API group "" in the namespace "servico"
+
+# Pod privilegiado em namespace com perfil restrito
+$ kubectl apply -f k8s/testes/pod-privilegiado.yaml
+Error from server (Forbidden): error when creating "k8s/testes/pod-privilegiado.yaml": pods "privilegiado" is forbidden: violates PodSecurity "restricted:latest": privileged (container "shell" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container "shell" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container "shell" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or container "shell" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container "shell" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")
+

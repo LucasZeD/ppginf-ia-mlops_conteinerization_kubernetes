@@ -1,0 +1,14 @@
+# Adaptar a base ao cluster local. O provisionador grava no disco do nó e o acesso
+# externo ocorre por NodePort, atrás do balanceador criado pelo k3d.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target: { kind: StorageClass, name: dados-retidos }
+    patch: |
+      - { op: replace, path: /provisioner, value: rancher.io/local-path }
+  - target: { kind: Service, name: api }
+    patch: |
+      - { op: add, path: /spec/type, value: NodePort }
+      - { op: add, path: /spec/ports/0/nodePort, value: 30080 }

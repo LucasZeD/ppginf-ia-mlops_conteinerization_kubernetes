@@ -1,0 +1,415 @@
+% Usar algarismos alinhados nos títulos, pois o zero antigo se confunde com a letra o.
+\PassOptionsToPackage{lining}{FiraSans}
+\documentclass[portuguese]{sbc2025}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{xurl}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\graphicspath{{figuras/}}
+
+\jtitle{Contêineres e Orquestração, Unidade II}
+\jyear{2026}
+\category{Proposta técnica e relatório de prática}
+\title[Boas práticas para Kubernetes nos Dias 0, 1 e 2]{Boas práticas para o uso de Kubernetes nos Dias 0, 1 e 2}
+\engtitle{Good Practices for Kubernetes on Days 0, 1 and 2}
+\author[Lucas Zegrine Duarte]{%
+  \affil{\textbf{Lucas Zegrine Duarte} [PUC Minas $\mid$
+  \href{mailto:lucas.zegrine@gmail.com}{lucas.zegrine@gmail.com}]}
+}
+\hypersetup{hidelinks}
+\urlstyle{same}
+
+% Substituir o cabeçalho editorial pela identificação da atividade.
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \fancyhead[L]{\footnotesize\itshape
+    Contêineres e Orquestração, Unidade II\\
+    Pós-graduação em Engenharia de Inteligência Artificial e MLOps, PUC Minas}
+}
+
+% Quebrar as linhas longas para acomodar os comandos nas duas colunas.
+\lstset{basicstyle=\ttfamily\small, columns=fullflexible, breaklines=true, breakatwhitespace=true,
+  keepspaces=true, showstringspaces=false, frame=leftline, framesep=5pt, xleftmargin=8pt}
+\setlength{\emergencystretch}{1.5em}
+\raggedbottom
+
+% Padronizar as tabelas de recomendações das três fases.
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newenvironment{recomendacoes}[2]{%
+  \begin{table*}[!t]\centering\small\caption{#1}\label{#2}%
+  \renewcommand{\arraystretch}{1.12}\setlength{\tabcolsep}{5pt}%
+  \begin{tabular}{@{}L{.12\textwidth}L{.355\textwidth}L{.225\textwidth}L{.225\textwidth}@{}}
+  \toprule
+  \textbf{Tema} & \textbf{Vale para ambos} & \textbf{Somente on-premises} & \textbf{Somente nuvem}\\ \midrule}{%
+  \bottomrule\end{tabular}\end{table*}}
+
+\begin{document}
+\begin{frontmatter}
+\maketitle
+\begin{abstract-pt}
+Propor boas práticas para projetar (Dia 0), instalar (Dia 1) e manter (Dia 2) clusters Kubernetes, com indicação de validade para on-premises, nuvem ou ambos. Tratar rede, armazenamento, disponibilidade, gestão de permissões, facilidade de implantação e manutenibilidade. Verificar parte das recomendações em um cluster k3d com três servidores e três agentes. Na manutenção dos nós, a API com as práticas atendeu a todos os pedidos, enquanto a versão sem elas falhou em 208 de 562.
+\end{abstract-pt}
+\begin{abstract-en}
+This work proposes good practices to design (Day 0), install (Day 1) and maintain (Day 2) Kubernetes clusters, stating whether each one applies on-premises, in the cloud or in both. It covers networking, storage, availability, access control, ease of deployment and maintainability. Part of the recommendations was verified on a k3d cluster with three servers and three agents. During node maintenance, the API that followed the practices served every request, while the version without them failed on 208 out of 562.
+\end{abstract-en}
+\begin{pchaves}
+Kubernetes, alta disponibilidade, segurança, operação, on-premises, nuvem
+\end{pchaves}
+\begin{keywords}
+Kubernetes, high availability, security, operations, on-premises, cloud
+\end{keywords}
+\end{frontmatter}
+
+\section{Compreender a atividade}
+
+O Kubernetes mantém as aplicações no estado declarado em objetos, ideia herdada dos sistemas internos do Google \citep{verma2015,burns2016}. Essa automação não decide quantas falhas o cluster deve suportar, quem pode alterá-lo ou como recuperá-lo. Tais escolhas cabem a quem projeta e opera.
+
+O enunciado pede uma proposta para três fases e seis temas. Adotar as definições a seguir.
+
+\begin{itemize}
+\item \textbf{Dia 0}, projeto. Tomar as decisões caras de reverter.
+\item \textbf{Dia 1}, instalação. Transformar as decisões em um cluster e em uma aplicação configurada.
+\item \textbf{Dia 2}, manutenção. Atualizar, recuperar e ajustar sem interromper o serviço.
+\end{itemize}
+
+Entender por \emph{on-premises} o cluster cuja infraestrutura e plano de controle ficam sob responsabilidade da organização. Entender por \emph{nuvem} o serviço gerenciado, como EKS, AKS e GKE. No EKS, por exemplo, o provedor responde pela confiabilidade do plano de controle, e a responsabilidade pelos nós é compartilhada com o cliente \citep{eksreliability}. Um cluster instalado pela própria equipe em máquinas virtuais de um provedor segue as recomendações on-premises para o plano de controle e as de nuvem para rede e discos.
+
+Nas Tabelas~\ref{tab:dia0} a~\ref{tab:dia2}, a segunda coluna traz as recomendações que valem para ambos os ambientes, e as duas seguintes trazem o que vale somente para um deles. O texto apresenta os motivos. A Seção~\ref{sec:pratica} descreve a verificação em um cluster local.
+
+\section{Dia 0, projetar}
+
+\begin{recomendacoes}{Recomendações para o Dia 0, projeto.}{tab:dia0}
+Rede & Reservar faixas de IP para nós, pods e Services sem sobreposição com as redes da organização. Escolher um plugin de rede que aplique NetworkPolicy. & Prever um balanceador, em equipamento ou com MetalLB. & Dimensionar as sub-redes para o pico de pods quando cada pod usar um IP da rede virtual.\\ \addlinespace
+Armazenamento & Classificar os dados por modo de acesso, desempenho, perda aceitável (RPO) e tempo de recuperação (RTO). Exigir driver CSI. & Escolher uma solução com réplica entre nós. & Verificar se o disco é preso a uma zona.\\ \addlinespace
+Disponibilidade & Usar três nós de plano de controle e distribuir os nós de trabalho em três domínios de falha. & Tratar bastidor, energia e switch como domínios. Usar disco rápido no etcd. & Contratar plano de controle regional e nós em três zonas.\\ \addlinespace
+Permissões & Autenticar pessoas em um provedor de identidade central e definir papéis por grupo. Separar equipes e ambientes. & Integrar o diretório por OIDC. & Usar o IAM do provedor para pessoas e cargas de trabalho.\\ \addlinespace
+Implantação & Manter toda a configuração em Git, com base comum e variações por ambiente. & Automatizar também o preparo das máquinas. & Descrever rede, cluster e nós como código.\\ \addlinespace
+Manutenibilidade & Definir calendário de versões, janela de manutenção e folga de capacidade igual a um domínio de falha. & Incluir sistema operacional, etcd e certificados. & Seguir o prazo de suporte do provedor.\\
+\end{recomendacoes}
+
+\subsection{Rede}
+
+Planejar as faixas de IP primeiro, porque alterá-las depois costuma exigir recriar o cluster. Uma faixa igual à da rede corporativa torna parte dos destinos inacessível aos pods. Considerar o limite de referência de 110 pods por nó ao calcular endereços \citep{k8slarge}.
+
+Conferir se o plugin de rede aplica NetworkPolicy. O objeto pode ser criado em qualquer cluster, mas não produz efeito sem um plugin compatível \citep{k8snetpol}. A falha é silenciosa e cria falsa sensação de proteção.
+
+Em projetos novos, adotar a Gateway API, sucessora da API Ingress \citep{k8sgateway}. Não iniciar projetos com o Ingress NGINX, cuja manutenção foi encerrada em março de 2026, sem novas correções de segurança \citep{k8singress}. O Kubernetes não oferece balanceador próprio para servidores físicos, lacuna que o MetalLB preenche \citep{metallb}.
+
+\subsection{Armazenamento}
+
+Separar dados que podem ser recriados, como cache, daqueles que exigem cópia, como bancos e modelos treinados. O disco local entrega bom desempenho, mas prende o pod ao nó. Discos de nuvem costumam pertencer a uma zona. Nos dois casos, a réplica do banco ou do volume deve estar em outro domínio de falha.
+
+Quando não houver equipe para operar armazenamento distribuído, manter o banco fora do cluster, em serviço gerenciado ou servidor dedicado. Essa escolha reduz o acoplamento e simplifica a recuperação.
+
+\subsection{Disponibilidade}
+
+O etcd guarda o estado do cluster e exige a concordância da maioria. Para $n$ membros, a maioria e a tolerância a falhas são dadas pela Equação~\ref{eq:quorum} \citep{etcdfaq}.
+
+\begin{equation}
+q = \left\lfloor \frac{n}{2} \right\rfloor + 1, \qquad f = n - q
+\label{eq:quorum}
+\end{equation}
+
+Três membros toleram uma falha. Quatro também toleram apenas uma, com custo maior, o que justifica o número ímpar. Manter o etcd nos próprios servidores do plano de controle é a opção mais simples. Usar etcd externo somente quando a separação das falhas compensar as máquinas adicionais \citep{k8shatopo}. O etcd é sensível à latência de rede e de disco \citep{k8setcd}, portanto não estender um cluster entre regiões distantes.
+
+Em nuvem, preferir o plano de controle regional, que mantém réplicas em mais de uma zona \citep{gkeregional}, e distribuir também os nós de trabalho \citep{k8szones}.
+
+\subsection{Permissões}
+
+Definir os papéis antes de criar contas e integrar o cluster ao serviço de identidade, como na arquitetura de referência do AKS \citep{aksbaseline}. Propor ao menos três grupos: administração da plataforma, equipe da aplicação e auditoria com acesso de leitura. Separar produção dos demais ambientes em outro cluster quando houver exigência de isolamento forte, já que o namespace compartilha o plano de controle e os nós.
+
+\subsection{Implantação e manutenibilidade}
+
+Adotar os princípios de GitOps: estado declarado, versionado, obtido automaticamente e reconciliado de forma contínua \citep{opengitops}. O histórico do Git passa a responder quem alterou, quando e por quê.
+
+O projeto mantém correções para as três versões secundárias mais recentes, com cerca de um ano de suporte cada \citep{k8sskew}. Na data deste relatório, são as versões 1.36, 1.37 e 1.38. Prever, portanto, ao menos uma atualização por ano, de preferência duas ou três, pois não é permitido saltar versões secundárias \citep{k8supgrade}.
+
+Avaliar também se o Kubernetes é necessário. Para poucos serviços, sem exigência de alta disponibilidade, o custo de operar as recomendações deste documento pode superar o benefício.
+
+\section{Dia 1, instalar}
+
+\begin{recomendacoes}{Recomendações para o Dia 1, instalação.}{tab:dia1}
+Rede & Negar todo o tráfego por padrão em cada namespace e liberar os fluxos conhecidos, inclusive DNS. Expor um único ponto de entrada, com TLS. & Instalar o balanceador e restringir a porta da API na rede de gestão. & Usar endpoint privado para a API e grupos de segurança.\\ \addlinespace
+Armazenamento & Criar StorageClasses nomeadas com \texttt{Retain} e \texttt{WaitForFirstConsumer} para dados importantes. & Instalar o driver CSI da solução escolhida. & Ativar cifragem e expansão de volume.\\ \addlinespace
+Disponibilidade & Declarar réplicas, distribuição por zona, probes, \texttt{requests}, limite de memória e PodDisruptionBudget. & Rotular os nós com a zona física. & Usar os rótulos de zona preenchidos pelo provedor.\\ \addlinespace
+Permissões & Aplicar RBAC mínimo por grupo, perfil \texttt{restricted} nos pods e cifragem de Secrets no etcd. Não montar tokens sem uso. & Configurar a cifragem na API e guardar a chave fora do cluster. & Usar o serviço de chaves e a identidade de carga do provedor.\\ \addlinespace
+Implantação & Instalar por ferramenta declarativa e fixar versões de imagens e componentes. & kubeadm, k3s ou equivalente, com automação. & Serviço gerenciado criado por código.\\ \addlinespace
+Manutenibilidade & Instalar métricas, logs, alertas e auditoria antes da primeira aplicação. Definir cotas por namespace. & Armazenar os registros fora do cluster. & Ativar os registros do plano de controle, em geral opcionais.\\
+\end{recomendacoes}
+
+\subsection{Rede}
+
+Por padrão, um pod aceita e inicia qualquer conexão \citep{k8snetpol}. Iniciar com uma política que nega tudo e acrescentar liberações por rótulo. Liberar o DNS logo em seguida, pois sem ele os nomes dos Services deixam de ser resolvidos e o sintoma se confunde com falha da aplicação.
+
+\subsection{Armazenamento}
+
+Volumes criados dinamicamente herdam a política \texttt{Delete}, que apaga o disco com o pedido \citep{k8spv}. Usar \texttt{Retain} para dados importantes e aceitar a contrapartida de limpar manualmente os volumes liberados. Com \texttt{WaitForFirstConsumer}, criar o volume depois da escolha do nó, o que evita um disco em zona diferente da zona do pod \citep{k8ssc}.
+
+\subsection{Disponibilidade}
+
+Três réplicas no mesmo nó falham juntas. Distribuí-las com \texttt{topologySpreadConstraints} \citep{k8sspread}. Usar \texttt{ScheduleAnyway} para serviços sem estado, de modo que a perda de uma zona não impeça a recriação dos pods nas demais.
+
+Diferenciar as verificações. A de prontidão retira o pod do tráfego, e a de atividade reinicia o contêiner. Não consultar o banco na verificação de atividade, pois uma queda do banco reiniciaria toda a aplicação sem resolver a causa.
+
+O PodDisruptionBudget limita interrupções voluntárias, como a manutenção de um nó. Ele não impede falhas de hardware \citep{k8sdisruptions}. Manter o mínimo exigido abaixo do total de réplicas, caso contrário a manutenção fica bloqueada.
+
+\subsection{Permissões}
+
+Conceder permissões por namespace, sem curingas, e reservar \texttt{cluster-admin} a situações específicas \citep{k8srbac}. Tratar a permissão de criar pods como sensível, já que um pod pode montar os Secrets do namespace. Os Secrets são apenas codificados em base64 e ficam sem cifra no etcd por padrão \citep{k8ssecrets,k8sencrypt}.
+
+Aplicar o perfil \texttt{restricted} no namespace \citep{k8spss}. Ele exige execução sem root e sem privilégios adicionais, medidas alinhadas às recomendações para contêineres \citep{nist800190} e às práticas de segurança reunidas por \citet{shamim2020}.
+
+\subsection{Implantação e manutenibilidade}
+
+Preferir Kustomize para variações pequenas entre ambientes \citep{k8skustomize} e Helm para distribuir pacotes parametrizados. Fixar versões em vez de usar \texttt{latest}, para que duas instalações produzam o mesmo resultado.
+
+Definir ResourceQuota e LimitRange em conjunto \citep{k8squotas}. A cota de CPU ou memória recusa pods sem recursos declarados, e o LimitRange fornece os valores ausentes. Ativar a auditoria para registrar as ações na API \citep{k8saudit}.
+
+\section{Dia 2, manter}
+
+\begin{recomendacoes}{Recomendações para o Dia 2, manutenção.}{tab:dia2}
+Rede & Revisar as políticas a cada fluxo novo e testar também o que deve ser recusado. Renovar certificados automaticamente. & Renovar os certificados do plano de controle, válidos por um ano no kubeadm. & Acompanhar o uso de IPs e o custo de tráfego entre zonas.\\ \addlinespace
+Armazenamento & Copiar os volumes para outro local e ensaiar a restauração em datas fixas. & Copiar também o etcd e o token ou as chaves. & Copiar objetos e volumes, por exemplo com Velero, para outra conta ou região.\\ \addlinespace
+Disponibilidade & Esvaziar um nó por vez, com \texttt{drain}. Testar a perda de um nó e de uma zona. & Verificar a saúde do etcd antes e depois. & Usar grupos de nós gerenciados e autoscaling de nós.\\ \addlinespace
+Permissões & Revisar vínculos e tokens a cada trimestre. Atualizar imagens com vulnerabilidades. & Remover contas do diretório e certificados emitidos. & Revisar também as funções do IAM.\\ \addlinespace
+Implantação & Atualizar sem reduzir a capacidade, observar as métricas e desfazer pelo Git. & Manter registro de imagens local. & Usar o registro do provedor na mesma região.\\ \addlinespace
+Manutenibilidade & Atualizar uma versão secundária por vez, primeiro o plano de controle. Verificar APIs removidas. & Copiar o etcd antes de cada atualização. & Atualizar os nós logo após o plano de controle gerenciado.\\
+\end{recomendacoes}
+
+\subsection{Cópia e recuperação}
+
+Diferenciar duas cópias. A do etcd guarda os objetos do Kubernetes. A dos volumes guarda os dados da aplicação. Uma não substitui a outra. Em nuvem, em geral não há acesso ao etcd gerenciado, portanto recriar os objetos pelo Git ou pelo Velero \citep{velero}. Guardar as cópias fora do cluster e considerá-las válidas somente após uma restauração bem-sucedida.
+
+No k3s, a restauração em outro servidor exige o token original, usado para decifrar os dados iniciais da cópia \citep{k3ssnapshot}. Armazenar esse token em cofre separado.
+
+\subsection{Atualização}
+
+Atualizar o plano de controle antes dos nós, porque o kubelet não pode ser mais novo que a API \citep{k8sskew}. Seguir a ordem: copiar o estado, conferir as APIs removidas, testar em homologação, atualizar os servidores e, por fim, os agentes. Em nuvem, observar que versões antigas entram em suporte estendido com custo adicional, no caso do EKS após 14 meses \citep{eksversions}. Em clusters criados com kubeadm, os certificados de cliente vencem em um ano, e a atualização do plano de controle os renova \citep{k8scerts}. Se a atualização no local representar risco alto, criar um cluster novo e transferir o tráfego \citep{eksupgrades}.
+
+\subsection{Rotina}
+
+Usar \texttt{kubectl drain} em toda manutenção de nó, pois ele respeita o PodDisruptionBudget \citep{k8sdrain}. Adotar a periodicidade da Tabela~\ref{tab:rotina} como ponto de partida e ajustá-la ao RPO e ao RTO definidos no Dia 0.
+
+\begin{table}[!ht]
+\centering\small
+\caption{Rotina de manutenção proposta.}
+\label{tab:rotina}
+\begin{tabular}{@{}L{.24\linewidth}L{.68\linewidth}@{}}
+\toprule
+Período & Atividade\\ \midrule
+Diário & Copiar etcd e volumes. Conferir alertas.\\
+Mensal & Aplicar correções do Kubernetes, do sistema e das imagens.\\
+Trimestral & Restaurar uma cópia. Revisar permissões. Simular a perda de um nó.\\
+Semestral & Atualizar a versão secundária, um passo por vez.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Relacionar as decisões}
+
+As recomendações dependem umas das outras. Aplicá-las de forma isolada reduz ou anula o efeito.
+
+\begin{itemize}
+\item \textbf{Zonas, réplicas e PDB.} As zonas do Dia 0 permitem a distribuição do Dia 1, que torna segura a manutenção de um nó no Dia 2. Com \texttt{minAvailable} igual a 2 e três réplicas, existe folga para retirar uma.
+\item \textbf{Retain e cópia do etcd.} Restaurar o etcd recupera o vínculo com o volume. O dado só reaparece se o volume tiver sido preservado.
+\item \textbf{Cifragem e recuperação.} Cifrar os Secrets exige proteger a chave. Perdê-la inutiliza a cópia.
+\item \textbf{Cotas e folga.} A atualização cria uma réplica adicional. A cota deve comportar esse excedente.
+\item \textbf{Bloqueio de rede e DNS.} Negar a saída obriga a liberar o DNS na mesma alteração.
+\end{itemize}
+
+Quando não for possível adotar tudo de uma vez, priorizar nesta ordem: cópia com restauração testada, permissões mínimas, três domínios de falha, políticas de rede e automação da entrega. A ordem coloca primeiro o que evita perda irreversível.
+
+A Tabela~\ref{tab:diferencas} resume onde os ambientes de fato divergem. Os objetos aplicados pela equipe da aplicação permanecem quase iguais. A diferença concentra-se na infraestrutura e em quem a opera.
+
+\begin{table}[!ht]
+\centering\small
+\caption{Responsável por cada atividade.}
+\label{tab:diferencas}
+\begin{tabular}{@{}L{.42\linewidth}L{.23\linewidth}L{.23\linewidth}@{}}
+\toprule
+Atividade & On-premises & Nuvem\\ \midrule
+Plano de controle e etcd & Organização & Provedor\\
+Certificados internos & Organização & Provedor\\
+Sistema dos nós & Organização & Compartilhado\\
+Balanceador e discos & Organização & Provedor\\
+RBAC e NetworkPolicy & Organização & Organização\\
+Cópia dos dados & Organização & Organização\\
+Réplicas, probes e PDB & Organização & Organização\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Verificar na prática}
+\label{sec:pratica}
+
+Executar um cluster k3d no computador, que representa o cenário on-premises em escala reduzida. As zonas são rótulos, pois todos os nós compartilham a mesma máquina. Os roteiros ficam em \path{scripts}, os manifestos em \path{k8s} e as saídas em \path{output}. Executar os roteiros na ordem numérica, em Bash, a partir da raiz do repositório.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=4pt]},
+  no/.style={draw, minimum width=1.75cm, minimum height=.72cm, align=center},
+  pod/.style={draw, rounded corners=2pt, fill=black!8, minimum width=1.5cm, minimum height=.42cm}]
+  \foreach \z/\x in {a/0,b/2.25,c/4.5} {
+    \node[no] (s\z) at (\x,0) {servidor\\etcd};
+    \node[pod] (p\z) at (\x,-1.45) {API};
+    \node[draw, dashed, minimum width=2.05cm, minimum height=3.5cm, label={[font=\scriptsize]below:zona \z}] (z\z) at (\x,-1.1) {};
+  }
+  \node[pod] (bd) at (0,-2.2) {banco};
+  \node[no, minimum width=3cm, minimum height=.5cm] (lb) at (2.25,1.5) {balanceador};
+  \draw[<->] (sa) -- (sb); \draw[<->] (sb) -- (sc);
+  \draw[->] (lb) -- (1.125,1.1) -- (1.125,-.8) -| (pa.north);
+  \draw[->] (1.125,-.8) -| (pb.north);
+  \draw[->] (lb) -- (3.375,1.1) -- (3.375,-.8) -| (pc.north);
+  \draw[->] (pa) -- (bd);
+\end{tikzpicture}
+\caption{Cluster da prática. As réplicas da API executam nos agentes, um por zona.}
+\label{fig:arquitetura}
+\end{figure}
+
+\subsection{Criar o cluster}
+
+O arquivo \path{k8s/dia0-projeto/cluster.yaml} registra as decisões do Dia 0: três servidores, três agentes, zonas, faixas de IP, cifragem de Secrets e versão fixa \citep{k3dconfig}. Reservar os servidores ao plano de controle com um \emph{taint}.
+
+\begin{lstlisting}
+bash scripts/01-criar-cluster.sh
+\end{lstlisting}
+
+Conferir os seis nós, a verificação do etcd e a cifragem ativa (Figura~\ref{fig:cluster}).
+
+\subsection{Instalar o serviço}
+
+A aplicação é propositalmente pequena, para manter o foco na configuração. Uma API em NGINX responde com o nome do pod, e um PostgreSQL guarda os dados. O roteiro gera a senha no momento da instalação, para não gravá-la no Git, e aplica a variação local com Kustomize.
+
+\begin{lstlisting}
+bash scripts/02-instalar.sh
+\end{lstlisting}
+
+As três réplicas ocuparam três agentes distintos (Figura~\ref{fig:instalacao}). O roteiro também gera os manifestos da variação para nuvem e compara as duas. Apenas a classe de armazenamento e o tipo do Service mudam (Figura~\ref{fig:overlays}). A variação para nuvem foi gerada, mas não aplicada em um provedor.
+
+\subsection{Testar rede e permissões}
+
+\begin{lstlisting}
+bash scripts/03-rede-permissoes.sh
+\end{lstlisting}
+
+Testar o que deve funcionar e o que deve falhar. A API alcançou o banco. Um pod sem o rótulo da API não alcançou. Atribuir o rótulo a esse mesmo pod abriu a conexão, o que atribui o bloqueio à política, e não a outra falha. A saída para a internet também foi recusada, embora funcione em um namespace sem políticas (Figura~\ref{fig:rede}).
+
+O teste revela um cuidado adicional: quem pode alterar rótulos pode contornar a política. O papel \texttt{operador} não permite alterar pods diretamente, mas permite alterar Deployments, e deve ser concedido com esse risco em mente.
+
+Quanto às permissões, a integrante fictícia \texttt{ana} pôde alterar Deployments no namespace, mas não ler Secrets nem agir em \texttt{kube-system}. O pod privilegiado foi recusado com a lista dos itens a corrigir (Figura~\ref{fig:permissoes}).
+
+\subsection{Testar o armazenamento}
+
+\begin{lstlisting}
+bash scripts/04-armazenamento.sh
+\end{lstlisting}
+
+Gravar um registro, apagar o pod do banco e consultar novamente. O registro permaneceu, pois pertence ao volume (Figura~\ref{fig:armazenamento}).
+
+\subsection{Desligar servidores}
+
+\begin{lstlisting}
+bash scripts/05-falha-servidores.sh
+\end{lstlisting}
+
+Com um servidor desligado, restaram dois de três membros do etcd e a API do Kubernetes continuou disponível, como prevê a Equação~\ref{eq:quorum}. Com dois desligados, a maioria foi perdida e a API do Kubernetes parou de responder. A aplicação seguiu atendendo, porque os pods em execução não dependem do plano de controle (Figura~\ref{fig:falha-servidores}). Nesse estado, porém, nenhum pod perdido seria reposto.
+
+\subsection{Esvaziar os nós}
+
+\begin{lstlisting}
+bash scripts/06-manutencao-nos.sh
+\end{lstlisting}
+
+Instalar também uma cópia da API com uma réplica e sem probes, PDB ou espera no encerramento. Esvaziar os três agentes, um por vez, e enviar cerca de dez pedidos por segundo a cada versão, com limite de um segundo por resposta. A Tabela~\ref{tab:medicao} reúne os resultados, e a Figura~\ref{fig:manutencao} mostra o último nó.
+
+Quando duas réplicas da API ocupavam o mesmo nó, o PodDisruptionBudget recusou a segunda remoção até existir uma substituta pronta. A versão sem as práticas sofreu duas interrupções de cerca de dez segundos, uma a cada remoção de sua única réplica.
+
+Interpretar essa duração com cuidado. O pod substituto observado ao final ficou pronto em até um segundo. O balanceador do k3d, porém, usa \texttt{max\_fails=1} e \texttt{fail\_timeout=10s}, ou seja, suspende cada destino por dez segundos após uma única falha (\path{output/12-balanceador.txt}). A recusa breve de conexões acionou essa suspensão e respondeu pela maior parte do tempo. Com as práticas, não houve recusa e a suspensão não ocorreu. A causa é a réplica única, e o balanceador amplia o efeito percebido pelo cliente.
+
+O roteiro só inicia a medição após vinte respostas seguidas de cada API. Um ensaio anterior, sem essa espera, contou falhas da instalação como se fossem da manutenção e foi descartado. Por isso, esta etapa foi repetida após a atualização da Seção~\ref{sec:atualizar}, já na versão 1.36.
+
+\begin{table}[!ht]
+\centering\small
+\caption{Pedidos durante a manutenção.}
+\label{tab:medicao}
+\begin{tabular}{@{}L{.33\linewidth}rrr@{}}
+\toprule
+Versão da API & Pedidos & Falhas & Atendidos\\ \midrule
+\multicolumn{4}{@{}l}{\emph{Esvaziamento dos três agentes}}\\
+Com práticas & 562 & 0 & 100,0\%\\
+Sem práticas & 562 & 208 & 63,0\%\\
+\addlinespace
+\multicolumn{4}{@{}l}{\emph{Atualização dos seis nós}}\\
+Com práticas & 1.472 & 14 & 99,0\%\\
+Sem práticas & 1.472 & 197 & 86,6\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Conter uma versão defeituosa}
+
+\begin{lstlisting}
+bash scripts/07-versao-defeituosa.sh
+\end{lstlisting}
+
+Publicar uma imagem inexistente. Como \texttt{maxUnavailable} é zero, o Deployment só retira um pod antigo depois que o novo fica pronto \citep{k8sdeploy}. O pod novo não iniciou, e os três antigos continuaram ativos até a reversão (Figura~\ref{fig:versao}). Em um fluxo GitOps, desfazer a alteração no Git, para que o repositório e o cluster não divirjam.
+
+\subsection{Copiar e restaurar}
+
+\begin{lstlisting}
+bash scripts/08-copia-restauracao.sh
+\end{lstlisting}
+
+Copiar o etcd, apagar o namespace inteiro e restaurar. Após a exclusão, o volume passou a \texttt{Released}, sem ser apagado, por efeito de \texttt{Retain}. Parar os três servidores, restaurar a cópia no primeiro e reintegrar os demais com o diretório do etcd vazio. Os pods voltaram e a consulta retornou o registro gravado antes (Figura~\ref{fig:restauracao}).
+
+Durante os ensaios, uma tentativa de cópia falhou porque o cluster ainda se recuperava da etapa anterior, e a primeira versão do roteiro prosseguiu mesmo assim. Corrigir o roteiro para aguardar cinco respostas seguidas da API e interromper a execução quando o arquivo da cópia não existir. Aplicar o mesmo cuidado a qualquer rotina de exclusão.
+
+\subsection{Atualizar o cluster}
+\label{sec:atualizar}
+
+\begin{lstlisting}
+bash scripts/09-atualizar-cluster.sh
+\end{lstlisting}
+
+A série 1.35 já não está entre as três mais recentes. Atualizar para a 1.36, primeiro os servidores e depois os agentes, um nó por vez, com cópia prévia do etcd. Substituir os binários com o nó parado, equivalente ao procedimento manual do k3s \citep{k3supgrade}. O roteiro só avança quando o nó retorna na versão nova (Figura~\ref{fig:atualizacao}).
+
+Os seis nós passaram à versão 1.36.8 sem recriar o cluster. A API com as práticas falhou em 14 de 1.472 pedidos (Tabela~\ref{tab:medicao}). As falhas foram curtas e coincidiram com a parada de cada nó, quando o balanceador ainda encaminhava conexões ao nó desligado. O PDB protege os pods, mas não o caminho até eles. Em produção, retirar o nó do balanceador externo antes de desligá-lo, ou usar um balanceador que verifique a saúde dos nós.
+
+\subsection{Remover}
+
+\begin{lstlisting}
+bash scripts/10-remover.sh
+\end{lstlisting}
+
+\section{Considerações finais}
+
+As recomendações valem, em sua maioria, para os dois ambientes. O que muda é quem executa cada tarefa e com qual ferramenta. A nuvem reduz o trabalho com plano de controle, discos e balanceador, mas mantém com a organização as permissões, as políticas de rede, as cópias e a configuração das aplicações.
+
+A prática tem limites. Todos os nós compartilham um computador, portanto não houve perda real de zona. O volume local prende o banco a um nó, que fica indisponível durante a manutenção desse nó. A solução para produção é replicar o banco ou usar armazenamento replicado. Cada medição foi executada uma vez, com carga leve, e serve para comparar as duas configurações, não para estimar disponibilidade anual. Observabilidade, GitOps, TLS e provedor de identidade foram propostos com base nas referências, sem execução na prática.
+
+\bibliographystyle{apalike-sol}
+\bibliography{refs}
+
+\onecolumn
+\section*{Evidências da execução}
+
+Os quadros de terminal reproduzem trechos das saídas gravadas na pasta \texttt{output} do repositório.
+
+\newcommand{\evidencia}[3]{\begin{figure}[!ht]\centering
+  \includegraphics[width=#1\textwidth,height=.8\textheight,keepaspectratio]{#2.png}\caption{#3}\label{fig:#2}\end{figure}}
+
+\evidencia{.8}{cluster}{Nós por zona, saúde do etcd e cifragem dos Secrets.}
+\evidencia{.98}{instalacao}{Pods por nó, Service, PDB, cota, volume e respostas da API.}
+\evidencia{.72}{overlays}{Diferenças entre as variações on-premises e nuvem.}
+\evidencia{.85}{rede}{Fluxos permitidos e recusados, com os controles.}
+\evidencia{.95}{permissoes}{Permissões da equipe e recusa do pod privilegiado.}
+\evidencia{.95}{armazenamento}{Permanência do registro após recriar o pod do banco.}
+\evidencia{.72}{falha-servidores}{Efeito da perda de um e de dois servidores.}
+\evidencia{.95}{manutencao}{Esvaziamento do terceiro agente e resultado da medição.}
+\evidencia{.95}{versao}{Contenção e reversão da versão defeituosa.}
+\evidencia{.9}{restauracao}{Cópia do etcd, exclusão do namespace e restauração.}
+\evidencia{.8}{atualizacao}{Nós antes e depois da atualização e resultado da medição.}
+
+\end{document}

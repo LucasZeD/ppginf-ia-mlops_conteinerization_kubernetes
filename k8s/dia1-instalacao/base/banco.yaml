@@ -1,0 +1,64 @@
+# Usar StatefulSet para manter o nome do pod e associá-lo sempre ao mesmo volume.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: banco
+spec:
+  serviceName: banco
+  replicas: 1
+  selector:
+    matchLabels: { app: banco }
+  template:
+    metadata:
+      labels: { app: banco }
+    spec:
+      automountServiceAccountToken: false
+      # Usar o UID 70, reservado ao usuário postgres na imagem Alpine.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        fsGroup: 70
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            # Ler a senha do Secret criado pelo roteiro, fora do repositório.
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: banco, key: senha }
+            # Usar um subdiretório para não conflitar com arquivos da raiz do volume.
+            - { name: PGDATA, value: /dados/pg }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 256Mi }
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "postgres"] }
+            periodSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: dados, mountPath: /dados }
+  volumeClaimTemplates:
+    - metadata:
+        name: dados
+      spec:
+        storageClassName: dados-retidos
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+# Usar Service headless para resolver o nome diretamente para o pod do banco.
+apiVersion: v1
+kind: Service
+metadata:
+  name: banco
+spec:
+  clusterIP: None
+  selector: { app: banco }
+  ports:
+    - { port: 5432 }

@@ -1,0 +1,37 @@
+# Excluir credenciais, inclusive o acesso ao cluster criado pelos roteiros.
+.env
+.env.*
+!.env.example
+kubeconfig*
+*.pem
+*.key
+
+# Excluir arquivos temporários das medições. Os resultados permanecem versionados.
+/output/.*
+
+# Excluir ambientes e caches do Python.
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Excluir arquivos auxiliares do LaTeX. O PDF final fica na raiz.
+/latex/build/
+/latex/*.aux
+/latex/*.bbl
+/latex/*.blg
+/latex/*.fdb_latexmk
+/latex/*.fls
+/latex/*.log
+/latex/*.out
+/latex/*.synctex.gz
+/latex/*.pdf
+
+# Excluir arquivos de editores, do Office e do sistema operacional.
+.vscode/
+.idea/
+~$*
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp

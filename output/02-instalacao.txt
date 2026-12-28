@@ -1,0 +1,56 @@
+$ kubectl apply -k k8s/dia1-instalacao/on-premises
+namespace/servico unchanged
+resourcequota/cota created
+storageclass.storage.k8s.io/dados-retidos created
+serviceaccount/api created
+role.rbac.authorization.k8s.io/operador created
+rolebinding.rbac.authorization.k8s.io/operador created
+configmap/api created
+service/api created
+service/banco created
+limitrange/padrao created
+deployment.apps/api created
+statefulset.apps/banco created
+poddisruptionbudget.policy/api created
+networkpolicy.networking.k8s.io/api created
+networkpolicy.networking.k8s.io/banco created
+networkpolicy.networking.k8s.io/liberar-dns created
+networkpolicy.networking.k8s.io/negar-tudo created
+
+$ kubectl rollout status deployment/api -n servico --timeout=180s
+Waiting for deployment "api" rollout to finish: 0 of 3 updated replicas are available...
+Waiting for deployment "api" rollout to finish: 1 of 3 updated replicas are available...
+Waiting for deployment "api" rollout to finish: 2 of 3 updated replicas are available...
+deployment "api" successfully rolled out
+
+$ kubectl rollout status statefulset/banco -n servico --timeout=180s
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+
+$ kubectl get pods -n servico -o wide
+NAME                   READY   STATUS    RESTARTS   AGE   IP          NODE                   NOMINATED NODE   READINESS GATES
+api-67b65cdf75-h9fp7   1/1     Running   0          10s   10.42.5.2   k3d-praticas-agent-2   <none>           <none>
+api-67b65cdf75-l8r82   1/1     Running   0          10s   10.42.4.2   k3d-praticas-agent-0   <none>           <none>
+api-67b65cdf75-ngnb2   1/1     Running   0          10s   10.42.3.2   k3d-praticas-agent-1   <none>           <none>
+banco-0                1/1     Running   0          10s   10.42.4.4   k3d-praticas-agent-0   <none>           <none>
+
+$ kubectl get service,pdb,resourcequota,pvc -n servico
+NAME            TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)        AGE
+service/api     NodePort    10.43.111.211   <none>        80:30080/TCP   11s
+service/banco   ClusterIP   None            <none>        5432/TCP       11s
+
+NAME                             MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+poddisruptionbudget.policy/api   2               N/A               1                     11s
+
+NAME                 REQUEST                                                        LIMIT                      AGE
+resourcequota/cota   pods: 4/20, requests.cpu: 125m/2, requests.memory: 224Mi/2Gi   limits.memory: 448Mi/4Gi   11s
+
+NAME                                  STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS    VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/dados-banco-0   Bound    pvc-ee4f6a2f-701f-4ab6-be7c-cc09459f7eef   1Gi        RWO            dados-retidos   <unset>                 11s
+
+$ for i in 1 2 3 4; do curl -s http://localhost:8090; done
+{"pod":"api-67b65cdf75-ngnb2"}
+{"pod":"api-67b65cdf75-h9fp7"}
+{"pod":"api-67b65cdf75-h9fp7"}
+{"pod":"api-67b65cdf75-ngnb2"}
+

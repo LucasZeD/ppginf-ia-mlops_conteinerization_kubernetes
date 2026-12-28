@@ -1,0 +1,36 @@
+# Permitir que a equipe opere a aplicação somente neste namespace. Enumerar os
+# verbos e os recursos, sem curingas, e deixar Secrets fora da lista.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: operador
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "services", "events"]
+    verbs: ["get", "list", "watch"]
+---
+# Associar a permissão a um grupo, e não a pessoas. A entrada e a saída de
+# integrantes passam a ser tratadas no provedor de identidade.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: operador
+subjects:
+  - kind: Group
+    name: equipe-servico
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: operador
+  apiGroup: rbac.authorization.k8s.io
+---
+# Criar uma identidade exclusiva para a API. Não montar o token, pois a aplicação
+# não consulta o Kubernetes e o token seria útil apenas a um invasor.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: api
+automountServiceAccountToken: false

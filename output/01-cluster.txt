@@ -1,0 +1,61 @@
+$ k3d cluster create --config k8s/dia0-projeto/cluster.yaml 2>&1 | grep INFO
+INFO[0000] Using config file k8s/dia0-projeto/cluster.yaml (k3d.io/v1alpha5#simple) 
+INFO[0000] portmapping '8090:30080' targets the loadbalancer: defaulting to [servers:*:proxy agents:*:proxy] 
+INFO[0000] portmapping '8091:30081' targets the loadbalancer: defaulting to [servers:*:proxy agents:*:proxy] 
+INFO[0000] Prep: Network                                
+INFO[0000] Created network 'k3d-praticas'               
+INFO[0000] Created image volume k3d-praticas-images     
+INFO[0000] Creating initializing server node            
+INFO[0000] Creating node 'k3d-praticas-server-0'        
+INFO[0000] Starting new tools node...                   
+INFO[0000] Starting node 'k3d-praticas-tools'           
+INFO[0001] Creating node 'k3d-praticas-server-1'        
+INFO[0003] Creating node 'k3d-praticas-server-2'        
+INFO[0003] Creating node 'k3d-praticas-agent-0'         
+INFO[0003] Creating node 'k3d-praticas-agent-1'         
+INFO[0003] Creating node 'k3d-praticas-agent-2'         
+INFO[0003] Creating LoadBalancer 'k3d-praticas-serverlb' 
+INFO[0003] Using the k3d-tools node to gather environment information 
+INFO[0004] Starting new tools node...                   
+INFO[0004] Starting node 'k3d-praticas-tools'           
+INFO[0005] Starting cluster 'praticas'                  
+INFO[0005] Starting the initializing server...          
+INFO[0005] Starting node 'k3d-praticas-server-0'        
+INFO[0007] Starting servers...                          
+INFO[0007] Starting node 'k3d-praticas-server-1'        
+INFO[0028] Starting node 'k3d-praticas-server-2'        
+INFO[0041] Starting agents...                           
+INFO[0041] Starting node 'k3d-praticas-agent-1'         
+INFO[0041] Starting node 'k3d-praticas-agent-0'         
+INFO[0041] Starting node 'k3d-praticas-agent-2'         
+INFO[0044] Starting helpers...                          
+INFO[0044] Starting node 'k3d-praticas-serverlb'        
+INFO[0050] Injecting records for hostAliases (incl. host.k3d.internal) and for 8 network members into CoreDNS configmap... 
+INFO[0052] Cluster 'praticas' created successfully!     
+INFO[0052] You can now use it like this:                
+
+$ kubectl get nodes -L topology.kubernetes.io/zone
+NAME                    STATUS   ROLES                AGE   VERSION        ZONE
+k3d-praticas-agent-0    Ready    <none>               17s   v1.35.5+k3s1   zona-a
+k3d-praticas-agent-1    Ready    <none>               17s   v1.35.5+k3s1   zona-b
+k3d-praticas-agent-2    Ready    <none>               17s   v1.35.5+k3s1   zona-c
+k3d-praticas-server-0   Ready    control-plane,etcd   46s   v1.35.5+k3s1   zona-a
+k3d-praticas-server-1   Ready    control-plane,etcd   33s   v1.35.5+k3s1   zona-b
+k3d-praticas-server-2   Ready    control-plane,etcd   19s   v1.35.5+k3s1   zona-c
+
+$ kubectl get --raw='/readyz?verbose' | grep -E 'etcd|readyz'
+[+]etcd ok
+[+]etcd-readiness ok
+readyz check passed
+
+$ docker exec k3d-praticas-server-0 k3s secrets-encrypt status
+time="2026-12-28T04:35:48Z" level=warning msg="Cluster CA certificate is not trusted by the host CA bundle, but the token does not include a CA hash. Use the full token from the server's node-token file to enable Cluster CA validation."
+Encryption Status: Enabled
+Current Rotation Stage: start
+Server Encryption Hashes: All hashes match
+
+Active  Key Type  Name
+------  --------  ----
+ *      AES-CBC   aescbckey
+
+

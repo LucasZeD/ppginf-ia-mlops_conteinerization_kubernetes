@@ -1,0 +1,44 @@
+$ kubectl drain k3d-praticas-agent-0 --ignore-daemonsets --delete-emptydir-data --timeout=120s
+node/k3d-praticas-agent-0 cordoned
+evicting pod servico/banco-0
+evicting pod sem-praticas/api-776748885b-ktptz
+evicting pod servico/api-67b65cdf75-cvxjz
+pod/api-776748885b-ktptz evicted
+pod/banco-0 evicted
+pod/api-67b65cdf75-cvxjz evicted
+node/k3d-praticas-agent-0 drained
+
+$ kubectl uncordon k3d-praticas-agent-0
+node/k3d-praticas-agent-0 uncordoned
+
+$ kubectl drain k3d-praticas-agent-1 --ignore-daemonsets --delete-emptydir-data --timeout=120s
+node/k3d-praticas-agent-1 cordoned
+evicting pod servico/api-67b65cdf75-ffnz6
+evicting pod sem-praticas/api-776748885b-pqxv5
+evicting pod servico/api-67b65cdf75-86qck
+error when evicting pods/"api-67b65cdf75-ffnz6" -n "servico" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.
+pod/api-776748885b-pqxv5 evicted
+evicting pod servico/api-67b65cdf75-ffnz6
+pod/api-67b65cdf75-86qck evicted
+pod/api-67b65cdf75-ffnz6 evicted
+node/k3d-praticas-agent-1 drained
+
+$ kubectl uncordon k3d-praticas-agent-1
+node/k3d-praticas-agent-1 uncordoned
+
+$ kubectl drain k3d-praticas-agent-2 --ignore-daemonsets --delete-emptydir-data --timeout=120s
+node/k3d-praticas-agent-2 cordoned
+evicting pod servico/api-67b65cdf75-qr5n2
+evicting pod servico/api-67b65cdf75-kxwht
+error when evicting pods/"api-67b65cdf75-qr5n2" -n "servico" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.
+evicting pod servico/api-67b65cdf75-qr5n2
+pod/api-67b65cdf75-kxwht evicted
+pod/api-67b65cdf75-qr5n2 evicted
+node/k3d-praticas-agent-2 drained
+
+$ kubectl uncordon k3d-praticas-agent-2
+node/k3d-praticas-agent-2 uncordoned
+
+# Resultado da medição durante a manutenção dos três agentes
+com-praticas: 562 pedidos, 0 falhas, 100.00% atendidos
+sem-praticas: 562 pedidos, 208 falhas, 62.99% atendidos

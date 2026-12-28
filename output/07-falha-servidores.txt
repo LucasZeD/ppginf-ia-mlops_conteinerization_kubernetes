@@ -1,0 +1,47 @@
+# Um servidor desligado, dois de três membros do etcd
+$ docker stop k3d-praticas-server-2
+k3d-praticas-server-2
+
+$ kubectl get --raw=/readyz --request-timeout=8s
+ok
+$ curl -s -m 3 http://localhost:8090
+{"pod":"api-67b65cdf75-l8r82"}
+
+$ kubectl get nodes
+NAME                    STATUS                        ROLES                AGE     VERSION
+k3d-praticas-agent-0    Ready                         <none>               2m2s    v1.35.5+k3s1
+k3d-praticas-agent-1    Ready                         <none>               2m2s    v1.35.5+k3s1
+k3d-praticas-agent-2    Ready                         <none>               2m2s    v1.35.5+k3s1
+k3d-praticas-server-0   Ready                         control-plane,etcd   2m31s   v1.35.5+k3s1
+k3d-praticas-server-1   Ready                         control-plane,etcd   2m18s   v1.35.5+k3s1
+k3d-praticas-server-2   NotReady,SchedulingDisabled   control-plane,etcd   2m4s    v1.35.5+k3s1
+
+# Dois servidores desligados, um de três membros do etcd
+$ docker stop k3d-praticas-server-1
+k3d-praticas-server-1
+
+$ kubectl get --raw=/readyz --request-timeout=8s
+Error from server (ServiceUnavailable): apiserver not ready
+
+$ curl -s -m 3 http://localhost:8090
+{"pod":"api-67b65cdf75-l8r82"}
+
+# Servidores religados
+$ docker start k3d-praticas-server-1 k3d-praticas-server-2
+k3d-praticas-server-1
+k3d-praticas-server-2
+
+$ kubectl get --raw=/readyz --request-timeout=8s
+ok
+$ curl -s -m 3 http://localhost:8090
+{"pod":"api-67b65cdf75-h9fp7"}
+
+$ kubectl get nodes
+NAME                    STATUS   ROLES                AGE     VERSION
+k3d-praticas-agent-0    Ready    <none>               3m16s   v1.35.5+k3s1
+k3d-praticas-agent-1    Ready    <none>               3m16s   v1.35.5+k3s1
+k3d-praticas-agent-2    Ready    <none>               3m16s   v1.35.5+k3s1
+k3d-praticas-server-0   Ready    control-plane,etcd   3m45s   v1.35.5+k3s1
+k3d-praticas-server-1   Ready    control-plane,etcd   3m32s   v1.35.5+k3s1
+k3d-praticas-server-2   Ready    control-plane,etcd   3m18s   v1.35.5+k3s1
+

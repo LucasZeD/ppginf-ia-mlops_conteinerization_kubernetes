@@ -1,0 +1,15 @@
+# Adaptar a base à nuvem, tendo a AWS como exemplo. O driver CSI cria discos gp3
+# cifrados e o Service solicita um balanceador ao provedor.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target: { kind: StorageClass, name: dados-retidos }
+    patch: |
+      - { op: replace, path: /provisioner, value: ebs.csi.aws.com }
+      - { op: add, path: /parameters, value: { type: gp3, encrypted: "true" } }
+      - { op: add, path: /allowVolumeExpansion, value: true }
+  - target: { kind: Service, name: api }
+    patch: |
+      - { op: add, path: /spec/type, value: LoadBalancer }

@@ -1,0 +1,53 @@
+# Registrar em arquivo as decisões do Dia 0. O cluster pode ser recriado com as
+# mesmas características, e cada alteração fica visível no histórico do Git.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: praticas
+# Usar três servidores. O etcd exige maioria, portanto três membros toleram a perda
+# de um. Um quarto membro não aumentaria essa tolerância.
+servers: 3
+# Reservar um agente por zona para as aplicações.
+agents: 3
+# Fixar a versão. A série 1.35 foi escolhida para permitir a atualização no Dia 2.
+image: rancher/k3s:v1.35.5-k3s1
+ports:
+  # Expor a API com as práticas (8090) e a API de comparação (8091).
+  - port: 8090:30080
+    nodeFilters: [loadbalancer]
+  - port: 8091:30081
+    nodeFilters: [loadbalancer]
+options:
+  k3d:
+    wait: true
+    timeout: 240s
+  kubeconfig:
+    # Não alterar o kubeconfig do usuário. O roteiro grava um arquivo separado.
+    updateDefaultKubeconfig: false
+    switchCurrentContext: false
+  k3s:
+    extraArgs:
+      # Declarar as faixas de IP, que não devem coincidir com as redes da
+      # organização e não podem ser trocadas com facilidade após a instalação.
+      - arg: --cluster-cidr=10.42.0.0/16
+        nodeFilters: ["server:*"]
+      - arg: --service-cidr=10.43.0.0/16
+        nodeFilters: ["server:*"]
+      # Cifrar os Secrets no etcd, que por padrão os grava sem cifra.
+      - arg: --secrets-encryption
+        nodeFilters: ["server:*"]
+      # Reservar os servidores ao plano de controle.
+      - arg: --node-taint=node-role.kubernetes.io/control-plane=true:NoSchedule
+        nodeFilters: ["server:*"]
+      # Dispensar o ingress controller, pois a prática publica um único Service.
+      - arg: --disable=traefik
+        nodeFilters: ["server:*"]
+    nodeLabels:
+      # Simular três zonas. Em nuvem, o provedor preenche este rótulo. Em ambiente
+      # local, usar a zona para representar bastidor, sala ou circuito elétrico.
+      - label: topology.kubernetes.io/zone=zona-a
+        nodeFilters: ["server:0", "agent:0"]
+      - label: topology.kubernetes.io/zone=zona-b
+        nodeFilters: ["server:1", "agent:1"]
+      - label: topology.kubernetes.io/zone=zona-c
+        nodeFilters: ["server:2", "agent:2"]

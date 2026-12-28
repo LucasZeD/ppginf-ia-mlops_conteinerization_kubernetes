@@ -1,0 +1,25 @@
+# Fluxo permitido, da API para o banco
+$ kubectl exec -n servico deploy/api -- nc -zv -w 3 banco 5432
+banco (10.42.4.4:5432) open
+
+# Fluxo recusado, de um pod sem o rótulo da API para o banco
+$ kubectl exec -n servico intruso -- nc -zv -w 3 banco 5432 || echo 'sem conexão'
+command terminated with exit code 1
+sem conexão
+
+# Controle, mesmo pod após receber o rótulo da API
+$ kubectl label pod intruso app=api -n servico
+pod/intruso labeled
+
+$ kubectl exec -n servico intruso -- nc -zv -w 3 banco 5432
+banco (10.42.4.4:5432) open
+
+# Fluxo recusado, da API para a internet
+$ kubectl exec -n servico deploy/api -- nc -zv -w 3 1.1.1.1 443 || echo 'sem conexão'
+command terminated with exit code 1
+sem conexão
+
+# Controle, mesmo destino a partir de um namespace sem políticas
+$ kubectl exec -n default controle -- nc -zv -w 3 1.1.1.1 443
+1.1.1.1 (1.1.1.1:443) open
+

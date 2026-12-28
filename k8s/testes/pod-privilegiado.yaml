@@ -1,0 +1,13 @@
+# Tentar criar um pod privilegiado. A recusa é o resultado esperado e comprova que o
+# perfil restrito está ativo no namespace.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privilegiado
+  namespace: servico
+spec:
+  containers:
+    - name: shell
+      image: nginxinc/nginx-unprivileged:1.29.8-alpine
+      securityContext:
+        privileged: true
