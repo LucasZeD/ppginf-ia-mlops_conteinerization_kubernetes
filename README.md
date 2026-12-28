@@ -3,7 +3,7 @@
 Proposta de boas práticas para projetar, instalar e manter clusters Kubernetes, com indicação de validade para on-premises, nuvem ou ambos. Parte das recomendações foi verificada em um cluster k3d com três servidores e três agentes.
 
 - [Relatório](relatorio.pdf), com a proposta, as referências, o passo a passo e as evidências
-- [Apresentação](apresentacao.pptx), com fluxogramas, diagramas, tabelas e gráficos editáveis
+- [Apresentação](TP2_UN2_Kubernetes.pptx), com fluxogramas, diagramas, tabelas e gráficos editáveis
 - [Enunciado](docs/enunciado.md)
 
 ## Pré-requisitos
@@ -59,7 +59,7 @@ scripts/                 roteiros numerados e medição de disponibilidade
 output/                  saídas dos comandos e medições em CSV
 latex/                   fonte do relatório, referências e figuras
 relatorio.pdf            proposta e relatório da prática
-apresentacao.pptx        apresentação
+TP2_UN2_Kubernetes.pptx        apresentação
 ```
 
 O overlay `nuvem` usa a AWS como exemplo. Foi gerado e comparado, mas não aplicado em um provedor.
