@@ -16,16 +16,16 @@ __pycache__/
 *.py[cod]
 
 # Excluir arquivos auxiliares do LaTeX. O PDF final fica na raiz.
-/latex/build/
-/latex/*.aux
-/latex/*.bbl
-/latex/*.blg
-/latex/*.fdb_latexmk
-/latex/*.fls
-/latex/*.log
-/latex/*.out
-/latex/*.synctex.gz
-/latex/*.pdf
+/docs/latex/build/
+/docs/latex/*.aux
+/docs/latex/*.bbl
+/docs/latex/*.blg
+/docs/latex/*.fdb_latexmk
+/docs/latex/*.fls
+/docs/latex/*.log
+/docs/latex/*.out
+/docs/latex/*.synctex.gz
+/docs/latex/*.pdf
 
 # Excluir arquivos de editores, do Office e do sistema operacional.
 .vscode/

@@ -2,7 +2,7 @@
 
 Proposta de boas práticas para projetar, instalar e manter clusters Kubernetes, com indicação de validade para on-premises, nuvem ou ambos. Parte das recomendações foi verificada em um cluster k3d com três servidores e três agentes.
 
-- [Relatório](relatorio.pdf), com a proposta, as referências, o passo a passo e as evidências
+- [Relatório](TP2_UN2_Kubernetes.pdf), com a proposta, as referências, o passo a passo e as evidências
 - [Apresentação](TP2_UN2_Kubernetes.pptx), com fluxogramas, diagramas, tabelas e gráficos editáveis
 - [Enunciado](docs/enunciado.md)
 
@@ -51,15 +51,15 @@ O roteiro 08 apaga o namespace da prática para demonstrar a restauração. Não
 ## Estrutura
 
 ```text
-docs/                    enunciado
+docs/enunciado.md        enunciado da atividade
+docs/latex/              fonte do relatório, referências e figuras
 k8s/dia0-projeto/        decisões de projeto, em configuração do k3d
 k8s/dia1-instalacao/     base comum e overlays on-premises e nuvem
 k8s/testes/              objetos usados nas verificações
 scripts/                 roteiros numerados e medição de disponibilidade
 output/                  saídas dos comandos e medições em CSV
-latex/                   fonte do relatório, referências e figuras
-relatorio.pdf            proposta e relatório da prática
-TP2_UN2_Kubernetes.pptx        apresentação
+TP2_UN2_Kubernetes.pdf   proposta e relatório da prática
+TP2_UN2_Kubernetes.pptx  apresentação
 ```
 
 O overlay `nuvem` usa a AWS como exemplo. Foi gerado e comparado, mas não aplicado em um provedor.
@@ -69,6 +69,8 @@ O overlay `nuvem` usa a AWS como exemplo. Foi gerado e comparado, mas não aplic
 Gerar as figuras a partir das saídas (requer Pillow e a fonte Consolas) e compilar com TeX Live:
 
 ```sh
-python latex/gerar_figuras.py
-cd latex && latexmk -pdf -outdir=build relatorio.tex
+python docs/latex/gerar_figuras.py
+cd docs/latex
+latexmk -pdf -outdir=build relatorio.tex
+cp build/relatorio.pdf ../../TP2_UN2_Kubernetes.pdf
 ```

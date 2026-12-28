@@ -9,8 +9,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-RAIZ = Path(__file__).resolve().parent.parent
-DESTINO = RAIZ / "latex" / "figuras"
+RAIZ = Path(__file__).resolve().parents[2]
+DESTINO = RAIZ / "docs" / "latex" / "figuras"
 FONTE = ImageFont.truetype("consola.ttf", 26)
 FUNDO, TEXTO = "#0c0c0c", "#cccccc"
 COMANDO, NOTA, ERRO = "#f9f1a5", "#8ab4f8", "#ff8a80"
