@@ -3,7 +3,7 @@
 Proposta de boas práticas para projetar, instalar e manter clusters Kubernetes, com indicação de validade para on-premises, nuvem ou ambos. Parte das recomendações foi verificada em um cluster k3d com três servidores e três agentes.
 
 - [Relatório](relatorio.pdf), com a proposta, as referências, o passo a passo e as evidências
-- [Apresentação](apresentacao.pptx), com diagramas, tabelas e gráficos editáveis
+- [Apresentação](apresentacao.pptx), com fluxogramas, diagramas, tabelas e gráficos editáveis
 - [Enunciado](docs/enunciado.md)
 
 ## Pré-requisitos
