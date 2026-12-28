@@ -6,7 +6,7 @@
 \usepackage{listings}
 \usepackage{xurl}
 \usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta,fit}
+\usetikzlibrary{positioning,arrows.meta,fit,shapes.geometric,shapes.misc}
 \graphicspath{{figuras/}}
 
 \jtitle{Contêineres e Orquestração, Unidade II}
@@ -44,6 +44,14 @@
   \toprule
   \textbf{Tema} & \textbf{Vale para ambos} & \textbf{Somente on-premises} & \textbf{Somente nuvem}\\ \midrule}{%
   \bottomrule\end{tabular}\end{table*}}
+
+% Padronizar os símbolos dos fluxogramas: processo, decisão e início ou fim.
+\tikzset{fluxo/.style={font=\footnotesize, >={Stealth[length=5pt]}, x=1cm, y=1cm,
+    execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000\relax}},
+  proc/.style={draw, fill=black!6, align=center, text width=3.1cm, minimum height=.85cm, inner sep=3pt},
+  dec/.style={draw, diamond, aspect=2.1, align=center, text width=2.05cm, inner sep=0pt},
+  term/.style={draw, rounded rectangle, fill=black!18, align=center, text width=2.7cm, minimum height=.8cm, inner sep=3pt},
+  rot/.style={font=\scriptsize\itshape, inner sep=2pt}}
 
 \begin{document}
 \begin{frontmatter}
@@ -101,7 +109,26 @@ Em projetos novos, adotar a Gateway API, sucessora da API Ingress \citep{k8sgate
 
 Separar dados que podem ser recriados, como cache, daqueles que exigem cópia, como bancos e modelos treinados. O disco local entrega bom desempenho, mas prende o pod ao nó. Discos de nuvem costumam pertencer a uma zona. Nos dois casos, a réplica do banco ou do volume deve estar em outro domínio de falha.
 
-Quando não houver equipe para operar armazenamento distribuído, manter o banco fora do cluster, em serviço gerenciado ou servidor dedicado. Essa escolha reduz o acoplamento e simplifica a recuperação.
+A Figura~\ref{fig:fluxo-armazenamento} organiza essas escolhas em um fluxo de decisão. Quando não houver equipe para operar armazenamento distribuído, manter o banco fora do cluster, em serviço gerenciado ou servidor dedicado. Essa escolha reduz o acoplamento e simplifica a recuperação.
+
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[fluxo]
+  \node[term, text width=1.6cm] (i) at (0,0) {Novo dado};
+  \node[dec] (a) at (3.7,0) {O dado pode ser recriado?};
+  \node[dec] (b) at (8.6,0) {Há equipe para operar discos replicados?};
+  \node[dec] (c) at (13.5,0) {Vários nós gravam ao mesmo tempo?};
+  \node[proc] (a1) at (3.7,-2.5) {Volume efêmero ou cache};
+  \node[proc] (b1) at (8.6,-2.5) {Banco gerenciado ou servidor dedicado, fora do cluster};
+  \node[proc] (c1) at (13.5,-2.5) {Classe com \texttt{ReadWriteMany}};
+  \node[proc] (c2) at (13.5,-3.9) {Classe com \texttt{ReadWriteOnce} e réplica em outra zona};
+  \draw[->] (i) -- (a); \draw[->] (a) -- node[rot, above] {não} (b); \draw[->] (b) -- node[rot, above] {sim} (c);
+  \draw[->] (a) -- node[rot, right] {sim} (a1); \draw[->] (b) -- node[rot, right] {não} (b1); \draw[->] (c) -- node[rot, right] {sim} (c1);
+  \draw[->] (c.east) -- node[rot, above] {não} ++(.5,0) |- (c2.east);
+\end{tikzpicture}
+\caption{Fluxo proposto para a escolha do armazenamento. Em nuvem, os discos replicados podem ser fornecidos pelo provedor, o que dispensa a segunda decisão. Para todo dado que não pode ser recriado, aplicar \texttt{Retain}, cópia externa e restauração testada.}
+\label{fig:fluxo-armazenamento}
+\end{figure*}
 
 \subsection{Disponibilidade}
 
@@ -180,17 +207,86 @@ Manutenibilidade & Atualizar uma versão secundária por vez, primeiro o plano d
 
 \subsection{Cópia e recuperação}
 
-Diferenciar duas cópias. A do etcd guarda os objetos do Kubernetes. A dos volumes guarda os dados da aplicação. Uma não substitui a outra. Em nuvem, em geral não há acesso ao etcd gerenciado, portanto recriar os objetos pelo Git ou pelo Velero \citep{velero}. Guardar as cópias fora do cluster e considerá-las válidas somente após uma restauração bem-sucedida.
+Diferenciar duas cópias. A do etcd guarda os objetos do Kubernetes. A dos volumes guarda os dados da aplicação. Uma não substitui a outra. Em nuvem, em geral não há acesso ao etcd gerenciado, portanto recriar os objetos pelo Git ou pelo Velero \citep{velero}. Guardar as cópias fora do cluster e considerá-las válidas somente após uma restauração bem-sucedida. A Figura~\ref{fig:fluxo-copia} apresenta o ensaio completo. A primeira decisão impede que uma exclusão ocorra sem cópia.
 
 No k3s, a restauração em outro servidor exige o token original, usado para decifrar os dados iniciais da cópia \citep{k3ssnapshot}. Armazenar esse token em cofre separado.
 
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[fluxo]
+  \node[term] (a) at (0,0) {Aguardar a API estável};
+  \node[proc] (b) at (4.6,0) {Copiar o etcd};
+  \node[dec] (c) at (9.2,0) {O arquivo da cópia existe?};
+  \node[proc] (d) at (13.8,0) {Apagar o namespace (simulação)};
+  \node[term] (x) at (9.2,-2) {Interromper a etapa};
+  \node[proc] (e) at (13.8,-3.7) {Parar os três servidores};
+  \node[proc] (f) at (9.2,-3.7) {Restaurar a cópia no primeiro servidor};
+  \node[proc] (g) at (4.6,-3.7) {Reintegrar os demais servidores};
+  \node[dec] (h) at (0,-3.7) {O registro foi recuperado?};
+  \node[proc] (y) at (0,-1.7) {Revisar o procedimento e o token};
+  \node[term] (z) at (4.6,-5.3) {Considerar a cópia válida};
+  \draw[->] (a) -- (b); \draw[->] (b) -- (c); \draw[->] (c) -- node[rot, above] {sim} (d); \draw[->] (c) -- node[rot, right] {não} (x);
+  \draw[->] (d) -- (e); \draw[->] (e) -- (f); \draw[->] (f) -- (g); \draw[->] (g) -- (h);
+  \draw[->] (h) -- node[rot, right] {não} (y); \draw[->] (h.south) |- node[rot, pos=.75, above] {sim} (z.west);
+\end{tikzpicture}
+\caption{Fluxo de cópia e restauração do etcd em um cluster com três servidores.}
+\label{fig:fluxo-copia}
+\end{figure*}
+
 \subsection{Atualização}
 
-Atualizar o plano de controle antes dos nós, porque o kubelet não pode ser mais novo que a API \citep{k8sskew}. Seguir a ordem: copiar o estado, conferir as APIs removidas, testar em homologação, atualizar os servidores e, por fim, os agentes. Em nuvem, observar que versões antigas entram em suporte estendido com custo adicional, no caso do EKS após 14 meses \citep{eksversions}. Em clusters criados com kubeadm, os certificados de cliente vencem em um ano, e a atualização do plano de controle os renova \citep{k8scerts}. Se a atualização no local representar risco alto, criar um cluster novo e transferir o tráfego \citep{eksupgrades}.
+Atualizar o plano de controle antes dos nós, porque o kubelet não pode ser mais novo que a API \citep{k8sskew}. Seguir a ordem da Figura~\ref{fig:fluxo-atualizacao}, depois de testar em homologação: copiar o estado, conferir as APIs removidas, atualizar os servidores e, por fim, os agentes. Em nuvem, observar que versões antigas entram em suporte estendido com custo adicional, no caso do EKS após 14 meses \citep{eksversions}. Em clusters criados com kubeadm, os certificados de cliente vencem em um ano, e a atualização do plano de controle os renova \citep{k8scerts}. Se a atualização no local representar risco alto, criar um cluster novo e transferir o tráfego \citep{eksupgrades}.
+
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[fluxo]
+  \node[term] (a) at (0,0) {Copiar o etcd};
+  \node[dec] (b) at (4.6,0) {Há uso de APIs removidas?};
+  \node[proc] (c) at (9.2,0) {Selecionar o nó: servidores, depois agentes};
+  \node[proc] (d) at (13.8,0) {Esvaziar, parar, trocar os binários e religar};
+  \node[proc] (x) at (4.6,-2) {Corrigir os manifestos};
+  \node[dec] (e) at (13.8,-2.6) {Pronto na versão nova?};
+  \node[dec] (f) at (9.2,-2.6) {Há outro nó?};
+  \node[term] (z) at (9.2,-4.7) {Validar o cluster e a aplicação};
+  \node[proc] (y) at (13.8,-4.7) {Investigar antes de prosseguir};
+  \draw[->] (a) -- coordinate[midway] (m) (b); \draw[->] (b) -- node[rot, above] {não} (c); \draw[->] (c) -- (d);
+  \draw[->] (b) -- node[rot, right] {sim} (x); \draw[->] (x.west) -| (m);
+  \draw[->] (d) -- (e); \draw[->] (e) -- node[rot, above] {sim} (f); \draw[->] (e) -- node[rot, right] {não} (y);
+  \draw[->] (f) -- node[rot, right] {sim} (c); \draw[->] (f) -- node[rot, right] {não} (z);
+\end{tikzpicture}
+\caption{Fluxo de atualização de uma versão secundária.}
+\label{fig:fluxo-atualizacao}
+\end{figure*}
 
 \subsection{Rotina}
 
-Usar \texttt{kubectl drain} em toda manutenção de nó, pois ele respeita o PodDisruptionBudget \citep{k8sdrain}. Adotar a periodicidade da Tabela~\ref{tab:rotina} como ponto de partida e ajustá-la ao RPO e ao RTO definidos no Dia 0.
+Usar \texttt{kubectl drain} em toda manutenção de nó, pois ele respeita o PodDisruptionBudget \citep{k8sdrain}. A Figura~\ref{fig:fluxo-no} mostra o procedimento. O comando executa o bloqueio, as remoções e as novas tentativas, e as demais etapas cabem à operação.
+
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[fluxo]
+  \node[term] (a) at (0,0) {Bloquear o nó para novos pods};
+  \node[dec] (b) at (4.6,0) {O PDB permite a remoção?};
+  \node[proc] (c) at (9.2,0) {Remover um pod};
+  \node[dec] (d) at (13.8,0) {Restam pods no nó?};
+  \node[proc] (w) at (4.6,-2) {Aguardar a substituta ficar pronta};
+  \node[proc] (e) at (13.8,-4) {Executar a manutenção};
+  \node[proc] (f) at (9.2,-4) {Religar o nó};
+  \node[dec] (g) at (4.6,-4) {O nó está pronto?};
+  \node[term] (z) at (0,-4) {Liberar o nó};
+  \node[proc] (y) at (9.2,-5.6) {Manter bloqueado e investigar};
+  \draw[->] (a) -- coordinate[midway] (m) (b); \draw[->] (b) -- node[rot, above] {sim} (c); \draw[->] (c) -- (d);
+  \draw[->] (d.north) -- node[rot, right] {sim} ++(0,.4) -| (b.north);
+  \draw[->] (b) -- node[rot, right] {não} (w); \draw[->] (w.west) -| (m);
+  \draw[->] (d) -- node[rot, right] {não} (e); \draw[->] (e) -- (f); \draw[->] (f) -- (g);
+  \draw[->] (g) -- node[rot, above] {sim} (z); \draw[->] (g.south) |- node[rot, pos=.75, above] {não} (y.west);
+  \draw[->] (z) -- node[rot, left] {próximo nó} (a);
+\end{tikzpicture}
+\caption{Fluxo de manutenção de um nó com respeito ao PodDisruptionBudget (PDB).}
+\label{fig:fluxo-no}
+\end{figure*}
+
+Adotar a periodicidade da Tabela~\ref{tab:rotina} como ponto de partida e ajustá-la ao RPO e ao RTO definidos no Dia 0.
 
 \begin{table}[!ht]
 \centering\small
@@ -354,7 +450,7 @@ Sem práticas & 1.472 & 197 & 86,6\%\\
 bash scripts/07-versao-defeituosa.sh
 \end{lstlisting}
 
-Publicar uma imagem inexistente. Como \texttt{maxUnavailable} é zero, o Deployment só retira um pod antigo depois que o novo fica pronto \citep{k8sdeploy}. O pod novo não iniciou, e os três antigos continuaram ativos até a reversão (Figura~\ref{fig:versao}). Em um fluxo GitOps, desfazer a alteração no Git, para que o repositório e o cluster não divirjam.
+Publicar uma imagem inexistente. O campo \texttt{maxUnavailable} é zero, portanto o Deployment só retira um pod antigo depois que o novo fica pronto \citep{k8sdeploy}. O pod novo não iniciou, e os três antigos continuaram ativos até a reversão (Figura~\ref{fig:versao}). Em um fluxo GitOps, desfazer a alteração no Git, para que o repositório e o cluster não divirjam.
 
 \subsection{Copiar e restaurar}
 
@@ -366,6 +462,7 @@ Copiar o etcd, apagar o namespace inteiro e restaurar. Após a exclusão, o volu
 
 Durante os ensaios, uma tentativa de cópia falhou porque o cluster ainda se recuperava da etapa anterior, e a primeira versão do roteiro prosseguiu mesmo assim. Corrigir o roteiro para aguardar cinco respostas seguidas da API e interromper a execução quando o arquivo da cópia não existir. Aplicar o mesmo cuidado a qualquer rotina de exclusão.
 
+\newpage
 \subsection{Atualizar o cluster}
 \label{sec:atualizar}
 
@@ -373,7 +470,7 @@ Durante os ensaios, uma tentativa de cópia falhou porque o cluster ainda se rec
 bash scripts/09-atualizar-cluster.sh
 \end{lstlisting}
 
-A série 1.35 já não está entre as três mais recentes. Atualizar para a 1.36, primeiro os servidores e depois os agentes, um nó por vez, com cópia prévia do etcd. Substituir os binários com o nó parado, equivalente ao procedimento manual do k3s \citep{k3supgrade}. O roteiro só avança quando o nó retorna na versão nova (Figura~\ref{fig:atualizacao}).
+A série 1.35 já não está entre as três mais recentes. Atualizar para a 1.36, primeiro os servidores e depois os agentes, um nó por vez, com cópia prévia do etcd. Substituir os binários com o nó parado, equivalente ao procedimento manual do k3s \citep{k3supgrade}. O roteiro só avança quando o nó retorna na versão nova (Figura~\ref{fig:atualizacao}). Ele segue o fluxo da Figura~\ref{fig:fluxo-atualizacao}, exceto pela conferência de APIs removidas, dispensada porque os manifestos usam apenas APIs estáveis.
 
 Os seis nós passaram à versão 1.36.8 sem recriar o cluster. A API com as práticas falhou em 14 de 1.472 pedidos (Tabela~\ref{tab:medicao}). As falhas foram curtas e coincidiram com a parada de cada nó, quando o balanceador ainda encaminhava conexões ao nó desligado. O PDB protege os pods, mas não o caminho até eles. Em produção, retirar o nó do balanceador externo antes de desligá-lo, ou usar um balanceador que verifique a saúde dos nós.
 
